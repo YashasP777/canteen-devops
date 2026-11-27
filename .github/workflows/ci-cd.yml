@@ -95,17 +95,20 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      # cmd is used here because Windows PowerShell treats Docker's progress
+      # messages (written to stderr) as errors and stops the job.
       - name: Log in to GitHub Container Registry
-        shell: powershell
-        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+        shell: cmd
+        run: echo ${{ secrets.GITHUB_TOKEN }}| docker login ghcr.io -u ${{ github.actor }} --password-stdin
 
       - name: Pull new image and restart the app
-        shell: powershell
+        shell: cmd
+        env:
+          APP_IMAGE: ${{ needs.build.outputs.image }}:${{ needs.build.outputs.tag }}
         run: |
-          $env:APP_IMAGE = "${{ needs.build.outputs.image }}:${{ needs.build.outputs.tag }}"
-          docker compose pull app
-          docker compose up -d --no-build
-          if ($LASTEXITCODE -ne 0) { exit 1 }
+          echo Deploying %APP_IMAGE%
+          docker compose pull app || exit /b 1
+          docker compose up -d --no-build || exit /b 1
 
       - name: Smoke test (is the new version healthy?)
         shell: powershell
