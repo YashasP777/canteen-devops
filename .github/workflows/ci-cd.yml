@@ -64,7 +64,7 @@ jobs:
             ./app
 
       - name: Security scan (Trivy)
-	continue-on-error: true
+        continue-on-error: true   # report vulnerabilities, but don't block the deploy
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
             aquasec/trivy:0.58.1 image \
