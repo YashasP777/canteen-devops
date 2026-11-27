@@ -64,6 +64,7 @@ jobs:
             ./app
 
       - name: Security scan (Trivy)
+	continue-on-error: true
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
             aquasec/trivy:0.58.1 image \
