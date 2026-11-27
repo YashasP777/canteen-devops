@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block head %}<meta http-equiv="refresh" content="5">{% endblock %}
+{% block title %}Kitchen · Campus Canteen{% endblock %}
+{% block content %}
+<section class="hero">
+  <h1>Kitchen board</h1>
+  <p>Click an order to move it to the next stage. Refreshes every 5 seconds.</p>
+</section>
+
+<section class="kanban">
+  {% for status, label in [("placed", "🆕 New"), ("preparing", "👨‍🍳 Preparing"), ("ready", "✅ Ready for pickup")] %}
+  <div class="column">
+    <h2>{{ label }} <span class="count">{{ columns[status]|length }}</span></h2>
+    {% for o in columns[status] %}
+      <form method="post" action="{{ url_for('kitchen_advance', order_id=o.id) }}">
+        <button class="ticket badge-{{ status }}" type="submit">
+          <b>#{{ o.id }}</b> {{ o.quantity }} × {{ o.item }}
+          <small>{{ o.student_name }} · {{ ((now - o.created_at) // 60)|int }} min ago</small>
+        </button>
+      </form>
+    {% else %}
+      <p class="muted">Nothing here</p>
+    {% endfor %}
+  </div>
+  {% endfor %}
+</section>
+
+{% if chaos %}
+<section class="card chaos">
+  <h2>🧪 Chaos panel (self-healing demo)</h2>
+  <p>Break the app on purpose and watch it recover by itself.</p>
+  <div class="chaos-buttons">
+    <form method="post" action="{{ url_for('crash') }}">
+      <button class="danger" type="submit">💥 Crash the app</button>
+    </form>
+    <form method="post" action="{{ url_for('break_health') }}">
+      <button class="danger" type="submit">🩺 Break health check</button>
+    </form>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

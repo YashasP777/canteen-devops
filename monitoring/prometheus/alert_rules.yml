@@ -1,0 +1,59 @@
+groups:
+  - name: canteen-alerts
+    rules:
+      - alert: CanteenAppDown
+        expr: up{job="canteen-app"} == 0
+        for: 15s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Canteen app is DOWN"
+          description: "Prometheus cannot reach the app for more than 15 seconds."
+
+      - alert: CanteenAppUnhealthy
+        expr: canteen_app_healthy == 0
+        for: 5s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Canteen app health check is failing"
+          description: "/health is returning errors. Autoheal should restart the container."
+
+      - alert: CanteenAppRestarted
+        expr: changes(process_start_time_seconds{job="canteen-app"}[2m]) > 0
+        labels:
+          severity: info
+        annotations:
+          summary: "Canteen app restarted (self-healed)"
+          description: "The app process restarted in the last 2 minutes."
+
+      - alert: KitchenOverloaded
+        expr: canteen_orders_pending > 15
+        for: 20s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Kitchen is overloaded"
+          description: "{{ $value }} orders are waiting. Add more staff to the counter!"
+
+      - alert: SlowFoodPreparation
+        expr: >
+          rate(canteen_order_prep_seconds_sum[2m])
+          / rate(canteen_order_prep_seconds_count[2m]) > 60
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Orders are taking too long"
+          description: "Average preparation time is {{ $value | humanize }} seconds."
+
+      - alert: HighErrorRate
+        expr: >
+          sum(rate(canteen_http_requests_total{status=~"5.."}[1m]))
+          / sum(rate(canteen_http_requests_total[1m])) > 0.2
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "More than 20% of requests are failing"
+          description: "Check the app logs with: docker compose logs app"

@@ -1,0 +1,109 @@
+# Campus Canteen - full stack
+#   docker compose up -d --build        start everything
+#   docker compose --profile demo run --rm lunch-rush   simulate a lunch rush
+name: canteen-devops
+
+services:
+  # ---------------- Application ----------------
+  app:
+    # Locally this is built from ./app. The CI/CD pipeline sets APP_IMAGE to the
+    # image it pushed to GitHub Container Registry and deploys that instead.
+    image: ${APP_IMAGE:-canteen-app:local}
+    build:
+      context: ./app
+      args:
+        APP_VERSION: local
+    ports:
+      - "8080:8080"
+    environment:
+      DATABASE_URL: postgresql://canteen:canteen123@db:5432/canteen
+      SECRET_KEY: change-me-in-real-life
+      CHAOS_ENABLED: "true"
+      UTC_OFFSET_HOURS: "5.5"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped        # self-healing #1: restart if the process dies
+    labels:
+      autoheal: "true"             # self-healing #2: restart if it becomes unhealthy
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: canteen
+      POSTGRES_PASSWORD: canteen123
+      POSTGRES_DB: canteen
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U canteen -d canteen"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  # Watches Docker health checks and restarts containers that turn "unhealthy"
+  autoheal:
+    image: willfarrell/autoheal:1.2.0
+    environment:
+      AUTOHEAL_CONTAINER_LABEL: autoheal
+      AUTOHEAL_INTERVAL: "5"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    restart: unless-stopped
+
+  # ---------------- Monitoring ----------------
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=7d
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus/alert_rules.yml:/etc/prometheus/alert_rules.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "9090:9090"
+    restart: unless-stopped
+
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    volumes:
+      - ./monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    ports:
+      - "9093:9093"
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/canteen.json
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+  # ---------------- Demo tools (only run on demand) ----------------
+  lunch-rush:
+    profiles: ["demo"]
+    image: python:3.12-slim
+    volumes:
+      - ./loadtest:/loadtest:ro
+    environment:
+      TARGET_URL: http://app:8080
+      DURATION_SECONDS: "${DURATION_SECONDS:-120}"
+    command: ["python", "-u", "/loadtest/lunch_rush.py"]
+
+volumes:
+  db-data:
+  prometheus-data:
+  grafana-data:

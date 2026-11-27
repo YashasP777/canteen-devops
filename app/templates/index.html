@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block head %}<meta http-equiv="refresh" content="15">{% endblock %}
+{% block content %}
+<section class="hero">
+  <h1>Skip the queue. Order ahead.</h1>
+  <p>Place your order, then watch it move from <b>placed</b> to <b>ready</b>.</p>
+</section>
+
+<section class="grid-2">
+  <form class="card order-form" method="post" action="{{ url_for('order_form') }}">
+    <h2>Place an order</h2>
+    <label>Your name
+      <input name="name" maxlength="40" placeholder="e.g. Priya" required>
+    </label>
+    <label>Item
+      <select name="item" required>
+        {% for name, info in menu.items() %}
+          <option value="{{ name }}">{{ info.emoji }} {{ name }} — ₹{{ info.price }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Quantity
+      <input name="quantity" type="number" min="1" max="10" value="1" required>
+    </label>
+    <button type="submit">Place order</button>
+  </form>
+
+  <div class="card">
+    <h2>Today's menu</h2>
+    <ul class="menu">
+      {% for name, info in menu.items() %}
+        <li><span>{{ info.emoji }} {{ name }}</span><b>₹{{ info.price }}</b></li>
+      {% endfor %}
+    </ul>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Order board <small>(refreshes every 15s)</small></h2>
+  {% if recent %}
+  <table>
+    <thead><tr><th>#</th><th>Name</th><th>Item</th><th>Qty</th><th>Amount</th><th>Status</th></tr></thead>
+    <tbody>
+      {% for o in recent %}
+      <tr>
+        <td>{{ o.id }}</td><td>{{ o.student_name }}</td><td>{{ o.item }}</td>
+        <td>{{ o.quantity }}</td><td>₹{{ o.amount }}</td>
+        <td><span class="badge badge-{{ o.status }}">{{ o.status }}</span></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <p class="muted">No orders yet. Be the first!</p>
+  {% endif %}
+</section>
+{% endblock %}

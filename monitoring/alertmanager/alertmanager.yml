@@ -1,0 +1,22 @@
+route:
+  receiver: default
+  group_by: ["alertname"]
+  group_wait: 5s
+  group_interval: 30s
+  repeat_interval: 1h
+
+receivers:
+  # Alerts are visible at http://localhost:9093 by default.
+  - name: default
+
+  # OPTIONAL: get alerts on your phone via Telegram.
+  # 1. Create a bot with @BotFather and copy the token
+  # 2. Send the bot a message, then open
+  #    https://api.telegram.org/bot<TOKEN>/getUpdates to find your chat id
+  # 3. Replace the "default" receiver above with this block:
+  #
+  # - name: default
+  #   telegram_configs:
+  #     - bot_token: "123456:ABC-your-token"
+  #       chat_id: 123456789
+  #       send_resolved: true
